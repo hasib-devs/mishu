@@ -18,16 +18,16 @@ export const EFFORTS: readonly ReasoningEffort[] = ["low", "medium", "high"];
 
 export const MODEL_OPTIONS: readonly ModelOption[] = [
   {
-    id: "nvidia/nemotron-3.5-bolt-e4b",
-    label: "Nemotron 3.5 Bolt",
-    description: "Compact reasoning model for everyday chat.",
-    effortMode: "thinking",
-  },
-  {
     id: "nvidia/nemotron-3.5-lightning-30b-a3b",
     label: "Nemotron 3.5 Lightning",
     description: "Fast model for quick answers and code.",
     effortMode: "budget",
+  },
+  {
+    id: "nvidia/nemotron-3.5-bolt-e4b",
+    label: "Nemotron 3.5 Bolt",
+    description: "Compact reasoning model for everyday chat.",
+    effortMode: "thinking",
   },
   {
     id: "nvidia/nemotron-3.5-super-vl-120b-a12b",
@@ -66,7 +66,9 @@ export function isSupportedModel(id: string): boolean {
 }
 
 export function isSupportedEffort(value: unknown): value is ReasoningEffort {
-  return typeof value === "string" && EFFORTS.some((effort) => effort === value);
+  return (
+    typeof value === "string" && EFFORTS.some((effort) => effort === value)
+  );
 }
 
 export function effortToRequestOptions(
