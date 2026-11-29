@@ -2,20 +2,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import worker from "../worker/index.ts";
+import { authedRequest, testEnv } from "./support/auth.ts";
+import { createFakeD1 } from "./support/fake-d1.ts";
 
-function completion(body: unknown) {
-  return new Request("https://example.test/api/chat/completions", {
+async function completion(body: unknown) {
+  return authedRequest("https://example.test/api/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-    duplex: "half",
-  } as RequestInit);
+  });
 }
-const env = { VITE_NVIDIA_API_KEY: "test-key", DB: {} } as never;
+const env = testEnv(createFakeD1({ threads: [], messages: [] }));
 
 test("an unknown model id is rejected with 400", async () => {
   const response = await worker.fetch(
-    completion({ modelId: "nvidia/nemotron-3-super-120b-a12b", messages: [] }),
+    await completion({ modelId: "nvidia/nemotron-3-super-120b-a12b", messages: [] }),
     env,
   );
   assert.equal(response.status, 400);
@@ -23,7 +24,7 @@ test("an unknown model id is rejected with 400", async () => {
 
 test("an unsupported effort is rejected with 400", async () => {
   const response = await worker.fetch(
-    completion({ modelId: "nvidia/nemotron-3.5-bolt-e4b", reasoningEffort: "extreme", messages: [] }),
+    await completion({ modelId: "nvidia/nemotron-3.5-bolt-e4b", reasoningEffort: "extreme", messages: [] }),
     env,
   );
   assert.equal(response.status, 400);

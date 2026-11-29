@@ -6,12 +6,18 @@ type Row = Record<string, unknown>;
  * batch runs them in order.
  */
 export function createFakeD1(
-  seed: { threads: Row[]; messages: Row[]; chithis?: Row[] },
+  seed: { threads: Row[]; messages: Row[]; chithis?: Row[]; settings?: Row[] },
   now = 1000,
 ) {
   const threads: Row[] = seed.threads.map((row) => ({ ...row }));
   const messages: Row[] = seed.messages.map((row) => ({ ...row }));
   const chithis: Row[] = (seed.chithis ?? []).map((row) => ({ ...row }));
+  const settings: Row[] = (
+    seed.settings ?? [
+      { key: "pin_hash", value: "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4" },
+      { key: "pin_version", value: "1" },
+    ]
+  ).map((row) => ({ ...row }));
 
   function selectChithis(sql: string, args: unknown[]): Row[] {
     let rows = chithis.map((row, index) => ({ row, index }));
@@ -44,6 +50,12 @@ export function createFakeD1(
   }
 
   function select(sql: string, args: unknown[]): Row[] {
+    if (sql.includes("FROM app_settings")) {
+      const key = args[0];
+      return settings
+        .filter((row) => key === undefined || row.key === key)
+        .map((row) => ({ ...row }));
+    }
     if (/from\s+"?chithis"?/i.test(sql)) return selectChithis(sql, args);
     if (sql.includes("FROM threads")) {
       const id = args[0];
@@ -136,6 +148,13 @@ export function createFakeD1(
       if (thread) thread.updated_at = args[0];
       return;
     }
+    if (sql.startsWith("UPDATE app_settings")) {
+      const value = args[0];
+      const key = args[args.length - 1];
+      const row = settings.find((item) => item.key === key);
+      if (row) row.value = value;
+      return;
+    }
   }
 
   function statement(sql: string, args: unknown[]) {
@@ -176,6 +195,6 @@ export function createFakeD1(
         return [];
       },
     },
-    state: { threads, messages, chithis, now },
+    state: { threads, messages, chithis, settings, now },
   };
 }

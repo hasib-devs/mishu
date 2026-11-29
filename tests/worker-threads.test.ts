@@ -3,21 +3,18 @@ import test from "node:test";
 
 import worker from "../worker/index.ts";
 import { createFakeD1 } from "./support/fake-d1.ts";
+import { authedRequest, testEnv } from "./support/auth.ts";
 
 const base = "https://example.test";
 const thread = { id: "t1", title: "New Thread", created_at: 1, updated_at: 1 };
 
-function envFor(fake: ReturnType<typeof createFakeD1>) {
-  return { DB: fake.db, VITE_NVIDIA_API_KEY: "test-key" } as never;
-}
 
-function putMessages(messages: unknown[], threadId = "t1") {
-  return new Request(`${base}/api/threads/${threadId}/messages`, {
+async function putMessages(messages: unknown[], threadId = "t1") {
+  return authedRequest(`${base}/api/threads/${threadId}/messages`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ messages }),
-    duplex: "half",
-  } as RequestInit);
+  });
 }
 
 test("PUT replaces the message set, stores parts, and titles the thread from the first user message", async () => {
@@ -26,10 +23,10 @@ test("PUT replaces the message set, stores parts, and titles the thread from the
     messages: [{ id: "old", thread_id: "t1", role: "user", content: "old", created_at: 2 }],
   }, 5000);
 
-  const response = await worker.fetch(putMessages([
+  const response = await worker.fetch(await putMessages([
     { id: "u1", role: "user", content: "Hello there", parts: [{ type: "text", text: "Hello there" }] },
     { id: "a1", role: "assistant", content: "Hi", parts: [{ type: "text", text: "Hi" }] },
-  ]), envFor(fake));
+  ]), testEnv(fake));
 
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { success: true });
@@ -42,9 +39,9 @@ test("PUT replaces the message set, stores parts, and titles the thread from the
 
 test("PUT on a missing thread returns 404 and leaves no messages", async () => {
   const fake = createFakeD1({ threads: [{ ...thread }], messages: [] });
-  const response = await worker.fetch(putMessages([
+  const response = await worker.fetch(await putMessages([
     { id: "u1", role: "user", content: "Hello", parts: [] },
-  ], "missing"), envFor(fake));
+  ], "missing"), testEnv(fake));
 
   assert.equal(response.status, 404);
   assert.equal(fake.state.messages.length, 0);
@@ -53,14 +50,14 @@ test("PUT on a missing thread returns 404 and leaves no messages", async () => {
 test("PUT rejects a non-string id and an unsupported role with 400", async () => {
   const fake = createFakeD1({ threads: [{ ...thread }], messages: [] });
 
-  const badId = await worker.fetch(putMessages([
+  const badId = await worker.fetch(await putMessages([
     { id: 42, role: "user", content: "Hello", parts: [] },
-  ]), envFor(fake));
+  ]), testEnv(fake));
   assert.equal(badId.status, 400);
 
-  const badRole = await worker.fetch(putMessages([
+  const badRole = await worker.fetch(await putMessages([
     { id: "u1", role: "nonsense", content: "Hello", parts: [] },
-  ]), envFor(fake));
+  ]), testEnv(fake));
   assert.equal(badRole.status, 400);
 });
 
@@ -73,7 +70,7 @@ test("GET decodes stored parts and returns null for legacy rows", async () => {
     ],
   });
 
-  const response = await worker.fetch(new Request(`${base}/api/threads/t1`), envFor(fake));
+  const response = await worker.fetch(await authedRequest(`${base}/api/threads/t1`), testEnv(fake));
   assert.equal(response.status, 200);
   const body = await response.json() as { messages: Array<{ parts: unknown[] | null }> };
   assert.deepEqual(body.messages[0].parts, [{ type: "text", text: "Hi" }]);

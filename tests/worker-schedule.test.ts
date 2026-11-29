@@ -3,6 +3,8 @@ import test from "node:test";
 
 import worker from "../worker/index.ts";
 import { CRON_DAILY, CRON_HOURLY, nextRunAfter } from "../worker/schedule.ts";
+import { authedRequest, testEnv } from "./support/auth.ts";
+import { createFakeD1 } from "./support/fake-d1.ts";
 
 test("GET /api/schedule returns both next runs anchored to serverNow", async () => {
   const originalFetch = globalThis.fetch;
@@ -12,7 +14,7 @@ test("GET /api/schedule returns both next runs anchored to serverNow", async () 
     return new Response(null, { status: 404 });
   };
   try {
-    const response = await worker.fetch(new Request("https://example.test/api/schedule"), {} as Env);
+    const response = await worker.fetch(await authedRequest("https://example.test/api/schedule"), testEnv(createFakeD1({ threads: [], messages: [] })));
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("access-control-allow-origin"), "*");
     const body = await response.json() as { serverNow: number; jobs: Array<{ id: string; nextRunAt: number }> };

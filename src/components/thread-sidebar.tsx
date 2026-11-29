@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Link } from "react-router";
 
 import {
   MenuIcon,
@@ -19,6 +20,9 @@ type ThreadSidebarProps = {
   onSelect: (id: string) => void;
   onNew: () => void;
   onDelete: (id: string) => void;
+  userName?: string;
+  isAdmin?: boolean;
+  onSwitchUser?: () => void;
 };
 
 export function ThreadSidebar({
@@ -27,6 +31,9 @@ export function ThreadSidebar({
   onSelect,
   onNew,
   onDelete,
+  userName,
+  isAdmin,
+  onSwitchUser,
 }: ThreadSidebarProps) {
   const [open, setOpen] = React.useState(false);
   // const location = useLocation();
@@ -36,6 +43,9 @@ export function ThreadSidebar({
       <div className="flex h-9 items-center">
         <BrandLogo className="size-8" />
       </div>
+      {userName ? (
+        <p className="truncate px-2 text-xs text-muted-foreground">Chatting as {userName}</p>
+      ) : null}
 
       <div className="mb-1">
         <Button
@@ -51,6 +61,23 @@ export function ThreadSidebar({
           New chat
         </Button>
       </div>
+      {isAdmin ? (
+        <Link
+          to="/settings"
+          className="mb-1 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        >
+          Settings
+        </Link>
+      ) : null}
+      {onSwitchUser ? (
+        <button
+          type="button"
+          onClick={onSwitchUser}
+          className="mb-1 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        >
+          Switch user
+        </button>
+      ) : null}
 
       {/* Temporary Commended */}
       {/* <Link

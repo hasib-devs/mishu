@@ -15,6 +15,11 @@ discovered in community pages.
 | Free4Talk | `/free4talk` | Hourly scrape of public Free4Talk rooms with KPIs, language trends, hourly activity, top owners/users, and a filterable live room list. Raw rows are pruned daily; compact daily rollups are kept permanently. |
 | Chithi links | `/chithi-links` | Finds `chithi.me/<username>` links in room topics and bios, verifies the profiles, and generates a fresh Bangla chithi for each one before sending through browser automation. Read API plus a token-gated manual trigger. |
 
+The first visit asks for your name, then a 4-digit PIN ("Dashboard Access"). The
+name is used as a chat label; history stays shared. The admin name (`Aurtho`)
+gets a Settings screen for changing the PIN. The default PIN is seeded as a hash
+in migration `0008_app_pin.sql` — set a real `SESSION_SECRET` before deploying.
+
 The header countdown reads `GET /api/schedule` to show the next hourly and daily
 run, computed from the same cron expressions the Worker uses.
 
@@ -53,6 +58,12 @@ Wrangler secrets with `wrangler secret put <NAME>` rather than committing values
 | `VITE_NVIDIA_API_KEY` | Chat completions (`worker/chat.ts`). |
 | `NVIDIA_API_KEY` | Hourly Chithi generation (`worker/chithi/generate.ts`). |
 | `MANUAL_RUN_TOKEN` | Guards `POST /api/chithi-links/run` via the `X-Run-Token` header. |
+| `ADMIN_NAME` | Name that receives admin access to Settings (`Aurtho` by default). |
+| `SESSION_SECRET` | HMAC key for session cookies; set with `wrangler secret put`, never commit. |
+
+The app is PIN-gated: every `/api/*` request except `/api/auth/*` requires the
+session cookie issued by a successful PIN login. The SPA shell itself is public
+and contains no data.
 
 Bindings come from `wrangler.jsonc`: `DB` (D1 database `mishu-threads`) and
 `MYBROWSER` (Browser Run). Cron triggers are `0 * * * *` (hourly: Chithi
@@ -85,6 +96,10 @@ prune). All time buckets are UTC.
 | `GET/DELETE /api/threads/:id` | Read or delete a thread. |
 | `POST/PUT /api/threads/:id/messages` | Append a message or replace all messages. |
 | `GET /api/schedule` | Server time and the next hourly/daily run. |
+| `POST /api/auth/login` | Exchange name + PIN for a session cookie. |
+| `GET /api/auth/session` | Current `{ name, admin }`, or 401. |
+| `POST /api/auth/change-pin` | Admin-only PIN change (requires current PIN). |
+| `POST /api/auth/logout` | Clear the session cookie. |
 | `GET/POST /api/chithis` | List or create letters. |
 | `GET/PATCH/DELETE /api/chithis/:id` | Read, edit, or delete a letter. |
 | `GET /api/free4talk/latest` | Newest snapshot. |

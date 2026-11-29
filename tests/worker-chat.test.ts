@@ -4,14 +4,16 @@ import test from "node:test";
 import worker from "../worker/index.ts";
 import { MAX_OUTPUT_TOKENS, SYSTEM_PROMPT } from "../worker/chat-prompt.ts";
 import { stubNvidiaFetch } from "./support/fake-nvidia-fetch.ts";
+import { authedRequest, testEnv } from "./support/auth.ts";
+import { createFakeD1 } from "./support/fake-d1.ts";
 
-const env = { VITE_NVIDIA_API_KEY: "test-key", DB: {} } as never;
+const env = testEnv(createFakeD1({ threads: [], messages: [] }));
 
 test("chat completions sends the professional prompt and full output budget", async () => {
   const stub = stubNvidiaFetch("A complete answer.");
   try {
     const response = await worker.fetch(
-      new Request("https://example.test/api/chat/completions", {
+      await authedRequest("https://example.test/api/chat/completions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

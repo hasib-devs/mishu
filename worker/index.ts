@@ -3,7 +3,8 @@ import { free4talkApp } from "./free4talk/routes.ts";
 import { chithiLinksApp } from "./chithi-links/routes.ts";
 import { runHourlyJobs } from "./hourly.ts";
 import { rollupAndPrune } from "./free4talk/db.ts";
-import { CORS_HEADERS } from "./http.ts";
+import { CORS_HEADERS, jsonError } from "./http.ts";
+import { handleAuth, requireSession } from "./auth/routes.ts";
 import { CRON_DAILY, CRON_HOURLY } from "./schedule.ts";
 import { handleSchedule } from "./schedule-route.ts";
 import { CHAT_COMPLETIONS_PATH, NVIDIA_BASE, handleChatCompletions } from "./chat.ts";
@@ -38,6 +39,15 @@ export default {
         return chithiApp.fetch(request, env, ctx);
       }
       return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
+    // Auth endpoints are public; every other API route needs a valid session.
+    if (url.pathname.startsWith("/api/auth/")) {
+      return handleAuth(request, env);
+    }
+    if (url.pathname.startsWith("/api/")) {
+      const session = await requireSession(request, env);
+      if (!session) return jsonError("Unauthorized", 401);
     }
 
     if (url.pathname === "/api/chithis" || url.pathname.startsWith("/api/chithis/")) {
@@ -89,17 +99,20 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       const upstreamUrl =
         NVIDIA_BASE + url.pathname.replace(/^\/api/, "/v1") + url.search;
+      const upstreamHeaders = new Headers(request.headers);
+      upstreamHeaders.delete("cookie");
+      upstreamHeaders.delete("authorization");
       const upstream = await fetch(upstreamUrl, {
         method: request.method,
-        headers: request.headers,
+        headers: upstreamHeaders,
         body:
           request.method === "GET" || request.method === "HEAD"
             ? undefined
             : request.body,
       });
-      const headers = new Headers(upstream.headers);
-      for (const [k, v] of Object.entries(CORS_HEADERS)) headers.set(k, v);
-      return new Response(upstream.body, { status: upstream.status, headers });
+      const responseHeaders = new Headers(upstream.headers);
+      for (const [k, v] of Object.entries(CORS_HEADERS)) responseHeaders.set(k, v);
+      return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
     }
 
     return new Response(null, { status: 404 });

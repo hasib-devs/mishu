@@ -1,6 +1,8 @@
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
+import { useAuth } from "@/components/app-gate";
+import { logout } from "@/lib/auth-api";
 import ChatBox from "@/components/ChatBox";
 import { ThreadSidebar } from "@/components/thread-sidebar";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -9,6 +11,7 @@ import { toChatMessages } from "@/lib/thread-messages";
 import { useThreads, useThread, useDeleteThreadMutation } from "@/lib/query-hooks";
 
 export function ChatRoute() {
+  const auth = useAuth();
   const [searchParams] = useSearchParams();
   const threadId = searchParams.get("thread");
   const navigate = useNavigate();
@@ -56,6 +59,13 @@ export function ChatRoute() {
     setSessionNonce((current) => current + 1);
   }, [navigate]);
 
+  const switchUser = React.useCallback(async () => {
+    await logout().catch(() => undefined);
+    localStorage.removeItem("mishu.userName");
+    auth.setSession(null);
+    navigate({ pathname: "/", search: "" });
+  }, [auth, navigate]);
+
   const selectThread = React.useCallback(
     (id: string) => {
       createdThreadIdRef.current = null;
@@ -98,6 +108,9 @@ export function ChatRoute() {
         onSelect={selectThread}
         onNew={newChat}
         onDelete={(id) => requestDelete(id)}
+        userName={auth.session?.name}
+        isAdmin={auth.session?.admin}
+        onSwitchUser={switchUser}
       />
       <main className="m-2 min-w-0 flex-1 overflow-hidden rounded-2xl border">
         {loading ? (
