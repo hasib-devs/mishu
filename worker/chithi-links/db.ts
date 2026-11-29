@@ -12,7 +12,7 @@ export interface TargetRow {
   verifiedAt: number | null;
   active: number;
   lastSentAt: number | null;
-  lastQuote: string | null;
+  lastChithi: string | null;
   sendCount: number;
   lastError: string | null;
 }
@@ -26,14 +26,14 @@ interface TargetDbRow {
   verified_at: number | null;
   active: number;
   last_sent_at: number | null;
-  last_quote: string | null;
+  last_chithi: string | null;
   send_count: number;
   last_error: string | null;
 }
 
 const COLUMNS =
   "username, profile_id, source, first_seen_at, last_seen_at, verified_at, " +
-  "active, last_sent_at, last_quote, send_count, last_error";
+  "active, last_sent_at, last_chithi, send_count, last_error";
 
 function mapTarget(row: TargetDbRow): TargetRow {
   return {
@@ -45,7 +45,7 @@ function mapTarget(row: TargetDbRow): TargetRow {
     verifiedAt: row.verified_at,
     active: row.active,
     lastSentAt: row.last_sent_at,
-    lastQuote: row.last_quote,
+    lastChithi: row.last_chithi,
     sendCount: row.send_count,
     lastError: row.last_error,
   };
@@ -81,6 +81,17 @@ export async function readLatestSnapshotTexts(
       .map((row) => row.bio)
       .filter((bio): bio is string => typeof bio === "string"),
   };
+}
+
+/** Content of the newest AI-generated Bangla chithi, or null if none exists. */
+export async function readLatestAiChithi(db: D1Database): Promise<string | null> {
+  const row = await db
+    .prepare(
+      "SELECT content FROM chithis WHERE source = 'ai' " +
+        "ORDER BY generated_for DESC, created_at DESC, id DESC LIMIT 1",
+    )
+    .first<{ content: string }>();
+  return row?.content ?? null;
 }
 
 /**
@@ -143,7 +154,7 @@ export async function listTargets(
   return results.map(mapTarget);
 }
 
-/** Active targets that have never received a quote. */
+/** Active targets that have never received a chithi. */
 export async function listUnsentTargets(
   db: D1Database,
   limit: number,
@@ -159,7 +170,7 @@ export async function listUnsentTargets(
   return results.map(mapTarget);
 }
 
-/** Active targets, including those already sent to — they get a fresh quote each run. */
+/** Active targets, including those already sent to — they get the hourly chithi each run. */
 export async function listActiveTargets(
   db: D1Database,
   limit: number,
@@ -172,30 +183,6 @@ export async function listActiveTargets(
     .bind(limit)
     .all<TargetDbRow>();
   return results.map(mapTarget);
-}
-
-/** Distinct quotes already sent, newest first, capped to keep prompts small. */
-export async function listUsedQuotes(
-  db: D1Database,
-  limit: number,
-): Promise<string[]> {
-  const { results } = await db
-    .prepare(
-      "SELECT quote FROM f4t_chithi_quote_history " +
-        "ORDER BY sent_at DESC, id DESC LIMIT ?",
-    )
-    .bind(limit)
-    .all<{ quote: string }>();
-  const seen = new Set<string>();
-  const quotes: string[] = [];
-  for (const row of results) {
-    const quote = row.quote.trim();
-    const key = quote.toLowerCase();
-    if (!quote || seen.has(key)) continue;
-    seen.add(key);
-    quotes.push(quote);
-  }
-  return quotes;
 }
 
 export async function markVerified(
@@ -249,21 +236,15 @@ export async function markSent(
   db: D1Database,
   username: string,
   now: number,
-  quote: string,
+  chithi: string,
 ): Promise<void> {
-  await db.batch([
-    db
-      .prepare(
-        "UPDATE f4t_chithi_targets SET last_sent_at = ?, last_quote = ?, " +
-          "send_count = send_count + 1, last_error = NULL WHERE LOWER(username) = ?",
-      )
-      .bind(now, quote, username.toLowerCase()),
-    db
-      .prepare(
-        "INSERT INTO f4t_chithi_quote_history (username, quote, sent_at) VALUES (?, ?, ?)",
-      )
-      .bind(username.toLowerCase(), quote, now),
-  ]);
+  await db
+    .prepare(
+      "UPDATE f4t_chithi_targets SET last_sent_at = ?, last_chithi = ?, " +
+        "send_count = send_count + 1, last_error = NULL WHERE LOWER(username) = ?",
+    )
+    .bind(now, chithi, username.toLowerCase())
+    .run();
 }
 
 export async function markSendFailed(

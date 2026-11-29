@@ -59,11 +59,11 @@ function TargetRow({ target }: { target: ChithiTarget }) {
         {formatTime(target.lastSeenAt)}
       </td>
       <td className="py-3 px-4 text-sm">
-        {target.lastQuote ? (
-          <span title={target.lastQuote}>
-            {target.lastQuote.length > 90
-              ? `${target.lastQuote.slice(0, 90)}…`
-              : target.lastQuote}
+        {target.lastChithi ? (
+          <span title={target.lastChithi}>
+            {target.lastChithi.length > 90
+              ? `${target.lastChithi.slice(0, 90)}…`
+              : target.lastChithi}
           </span>
         ) : (
           <span className="text-muted-foreground">—</span>
@@ -97,7 +97,7 @@ export function ChithiLinksPage() {
       const chithi = result.chithi.ok ? "letter ok" : `letter failed: ${result.chithi.error}`;
       const scrape = result.scrape.ok ? "scrape ok" : `scrape failed: ${result.scrape.error}`;
       const links = result.links.ok
-        ? `${result.links.value.sent} quotes sent`
+        ? `${result.links.value.sent} chithis sent`
         : `links failed: ${result.links.error}`;
       setRunMessage(`${chithi} · ${scrape} · ${links}`);
     },
@@ -123,7 +123,7 @@ export function ChithiLinksPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <NextRunCountdown jobId="hourly" label="quotes" />
+            <NextRunCountdown jobId="hourly" label="chithis" />
             <Input
               type="password"
               aria-label="Manual run token"
@@ -188,7 +188,7 @@ export function ChithiLinksPage() {
             <p className="text-2xl font-semibold">{active}</p>
           </div>
           <div className="rounded-xl border p-4">
-            <p className="text-sm text-muted-foreground">Quotes sent</p>
+            <p className="text-sm text-muted-foreground">Chithis sent</p>
             <p className="text-2xl font-semibold">{sent}</p>
           </div>
         </section>
@@ -209,7 +209,7 @@ export function ChithiLinksPage() {
                   <th className="px-4 py-3">Found in</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Last seen</th>
-                  <th className="px-4 py-3">Last quote</th>
+                  <th className="px-4 py-3">Last chithi</th>
                 </tr>
               </thead>
               <tbody>

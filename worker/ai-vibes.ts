@@ -1,4 +1,4 @@
-/** Mood palette shared by hourly letters and chithi-links quotes. */
+/** Mood palette shared by the hourly letter and the link-send chithi. */
 export const VIBES = [
   "friendly",
   "sweet",

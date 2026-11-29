@@ -3,7 +3,7 @@
 Mishu is a focused AI workspace that runs entirely on Cloudflare's edge. A single
 Worker serves the React app and the API, backed by one D1 database. It combines
 streaming chat over NVIDIA models with three data-driven modules: hourly AI
-letters, Free4Talk community analytics, and automated quote delivery to profiles
+letters, Free4Talk community analytics, and automated Bangla chithi delivery to profiles
 discovered in community pages.
 
 ## Features
@@ -13,7 +13,7 @@ discovered in community pages.
 | Chat | `/` | Streamed replies from a curated NVIDIA model catalog, selectable reasoning effort, persistent threads, a server-side `runCommand` tool, and markdown/syntax-highlighted output. |
 | Chithi | `/chithi` | AI-generated letters, one per UTC hour slot, with paper-style rendering. Supports browse/create/edit/delete and hourly generation. |
 | Free4Talk | `/free4talk` | Hourly scrape of public Free4Talk rooms with KPIs, language trends, hourly activity, top owners/users, and a filterable live room list. Raw rows are pruned daily; compact daily rollups are kept permanently. |
-| Chithi links | `/chithi-links` | Finds `chithi.me/<username>` links in room topics and bios, verifies the profiles, and sends each one a fresh AI quote through browser automation. Read API plus a token-gated manual trigger. |
+| Chithi links | `/chithi-links` | Finds `chithi.me/<username>` links in room topics and bios, verifies the profiles, and sends each one the hour's AI-generated Bangla chithi through browser automation. Read API plus a token-gated manual trigger. |
 
 The header countdown reads `GET /api/schedule` to show the next hourly and daily
 run, computed from the same cron expressions the Worker uses.
@@ -109,7 +109,7 @@ worker/                  Cloudflare Worker (only included by tsconfig.worker.jso
   chat.ts, threads.ts    Chat completions and thread persistence
   chithi/                Letter store: schema, db, service, validation, routes
   free4talk/             Scraper, parsing, aggregation, db, routes
-  chithi-links/          Extract → verify → db → quote → sender → pipeline
+  chithi-links/          Extract → verify → db → sender → pipeline
   hourly.ts              Shared hourly job orchestration
   schedule*.ts           Cron constants, next-run math, schedule endpoint
 migrations/              Wrangler D1 SQL migrations
@@ -123,7 +123,7 @@ public/                  Static assets and PWA/brand files
 
 D1 tables: `threads`, `messages`, `chithis`, and the `f4t_*` family
 (`snapshots`, `rooms`, `participants`, `daily_stats`, `chithi_targets`,
-`chithi_quote_history`). SQL migrations live in `migrations/` and are applied
+`chithi_targets`). SQL migrations live in `migrations/` and are applied
 through Wrangler; Drizzle's generated snapshots live in `drizzle/`.
 
 ## Tests

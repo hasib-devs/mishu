@@ -61,8 +61,8 @@ test("sends a letter to each user and closes the browser once", async () => {
   const results = await sendLetters(
     {} as Env,
     [
-      { username: "A", content: "quote A" },
-      { username: "B", content: "quote B" },
+      { username: "A", content: "chithi A" },
+      { username: "B", content: "chithi B" },
     ],
     launch,
   );
@@ -73,8 +73,8 @@ test("sends a letter to each user and closes the browser once", async () => {
   ]);
   assert.deepEqual(state.visited, ["https://chithi.me/A", "https://chithi.me/B"]);
   assert.deepEqual(state.filled, [
-    { username: "A", content: "quote A" },
-    { username: "B", content: "quote B" },
+    { username: "A", content: "chithi A" },
+    { username: "B", content: "chithi B" },
   ]);
   assert.equal(state.clicks, 2);
   assert.equal(state.closed, 1);
@@ -85,9 +85,9 @@ test("one failing user does not stop the others", async () => {
   const results = await sendLetters(
     {} as Env,
     [
-      { username: "A", content: "quote A" },
-      { username: "B", content: "quote B" },
-      { username: "C", content: "quote C" },
+      { username: "A", content: "chithi A" },
+      { username: "B", content: "chithi B" },
+      { username: "C", content: "chithi C" },
     ],
     launch,
   );

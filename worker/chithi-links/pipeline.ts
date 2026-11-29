@@ -2,16 +2,15 @@ import { extractChithiUsernames } from "./extract.ts";
 import {
   listActiveTargets,
   listTargets,
-  listUsedQuotes,
+  markNotSeen,
   markSendFailed,
   markSent,
-  markNotSeen,
   markUnverified,
   markVerified,
+  readLatestAiChithi,
   readLatestSnapshotTexts,
   upsertTargets,
 } from "./db.ts";
-import { generateQuote, normalizeQuote } from "./quote.ts";
 import type { SendResult } from "./sender.ts";
 import { sendLetters } from "./sender.ts";
 import type { ChithiProfile } from "./verify.ts";
@@ -30,7 +29,7 @@ export interface PipelineOptions {
   maxSends?: number;
   readTexts?: (db: D1Database) => Promise<{ topics: string[]; bios: string[] }>;
   verify?: (username: string) => Promise<ChithiProfile | null>;
-  generate?: (avoid: string[]) => Promise<string>;
+  readChithi?: (db: D1Database) => Promise<string | null>;
   send?: (items: { username: string; content: string }[]) => Promise<SendResult[]>;
 }
 
@@ -39,9 +38,10 @@ function errorMessage(err: unknown): string {
 }
 
 /**
- * Post-scrape pipeline: discover chithi.me links, verify profiles, generate one
- * fresh AI quote per target and send it through the browser. External calls are
- * injectable so the whole flow is unit-testable without network or a browser.
+ * Post-scrape pipeline: discover chithi.me links, verify profiles, and send the
+ * hour's AI-generated Bangla chithi to every active target through the browser.
+ * External calls are injectable so the whole flow is unit-testable without
+ * network, an AI key or a browser.
  */
 export async function runChithiLinkPipeline(
   env: Env,
@@ -53,10 +53,7 @@ export async function runChithiLinkPipeline(
   const readTexts = options.readTexts ?? readLatestSnapshotTexts;
   const verify =
     options.verify ?? ((username: string) => verifyChithiProfile(username));
-  const generate =
-    options.generate ??
-    ((avoid: string[]) =>
-      generateQuote(env as unknown as Record<string, unknown>, undefined, { avoid }));
+  const readChithi = options.readChithi ?? ((d1: D1Database) => readLatestAiChithi(d1));
   const send = options.send ?? ((items) => sendLetters(env, items));
 
   // Phase 1 — discover from the newest snapshot's topics and bios.
@@ -97,42 +94,43 @@ export async function runChithiLinkPipeline(
     }
   }
 
-  // Phase 3 — a fresh, unused AI quote per user, so no two letters share a source.
+  // Phase 3 — the hourly Bangla chithi is the same for every active target.
   let sent = 0;
   let failed = 0;
-  const items: { username: string; content: string }[] = [];
-  const quotes = new Map<string, string>();
-  const used = (await listUsedQuotes(db, 200)).map(normalizeQuote);
   const activeTargets = (await listActiveTargets(db, 1000))
     .filter((target) => present.has(target.username.toLowerCase()))
     .slice(0, maxSends);
-  for (const target of activeTargets) {
-    try {
-      const quote = await generate([...used]);
-      const key = normalizeQuote(quote);
-      if (used.includes(key)) {
-        await markSendFailed(db, target.username, now, "duplicate quote");
-        failed += 1;
-        continue;
-      }
-      used.push(key);
-      items.push({ username: target.username, content: quote });
-      quotes.set(target.username, quote);
-    } catch (err) {
-      await markSendFailed(db, target.username, now, errorMessage(err));
-      failed += 1;
-    }
+
+  let chithi: string | null = null;
+  let readError: string | null = null;
+  try {
+    chithi = await readChithi(db);
+  } catch (err) {
+    readError = errorMessage(err);
   }
 
-  // Phase 4 — one browser session for the whole batch; failures stay local.
-  if (items.length > 0) {
-    for (const result of await send(items)) {
-      if (result.ok) {
-        await markSent(db, result.username, now, quotes.get(result.username) ?? "");
-        sent += 1;
-      } else {
-        await markSendFailed(db, result.username, now, result.error ?? "send failed");
-        failed += 1;
+  if (!chithi) {
+    const reason = readError ?? "no AI chithi available";
+    for (const target of activeTargets) {
+      await markSendFailed(db, target.username, now, reason);
+      failed += 1;
+    }
+  } else {
+    const content = chithi;
+    const items = activeTargets.map((target) => ({
+      username: target.username,
+      content,
+    }));
+    // Phase 4 — one browser session for the whole batch; failures stay local.
+    if (items.length > 0) {
+      for (const result of await send(items)) {
+        if (result.ok) {
+          await markSent(db, result.username, now, content);
+          sent += 1;
+        } else {
+          await markSendFailed(db, result.username, now, result.error ?? "send failed");
+          failed += 1;
+        }
       }
     }
   }

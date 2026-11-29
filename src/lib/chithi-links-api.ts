@@ -7,7 +7,7 @@ export type ChithiTarget = {
   verifiedAt: number | null;
   active: number;
   lastSentAt: number | null;
-  lastQuote: string | null;
+  lastChithi: string | null;
   sendCount: number;
   lastError: string | null;
 };

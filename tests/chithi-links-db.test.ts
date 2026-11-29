@@ -6,12 +6,12 @@ import {
   listActiveTargets,
   listTargets,
   listUnsentTargets,
-  listUsedQuotes,
   markSendFailed,
   markSent,
   markNotSeen,
   markUnverified,
   markVerified,
+  readLatestAiChithi,
   readLatestSnapshotTexts,
   upsertTargets,
 } from "../worker/chithi-links/db.ts";
@@ -112,8 +112,8 @@ test("mark functions drive active, verified and sent state", async () => {
 
     await markVerified(db, "A", "pid-a", 1100, 1);
     await markUnverified(db, "B", 1200, "paused");
-    await markSent(db, "A", 1300, "quote one");
-    await markSent(db, "A", 1400, "quote two");
+    await markSent(db, "A", 1300, "chithi one");
+    await markSent(db, "A", 1400, "chithi two");
     await markSendFailed(db, "C", 1500, "browser down");
 
     const rows = await listTargets(db, 10);
@@ -124,7 +124,7 @@ test("mark functions drive active, verified and sent state", async () => {
     assert.equal(a.profileId, "pid-a");
     assert.equal(a.verifiedAt, 1100);
     assert.equal(a.lastSentAt, 1400);
-    assert.equal(a.lastQuote, "quote two");
+    assert.equal(a.lastChithi, "chithi two");
     assert.equal(a.sendCount, 2);
     assert.equal(b.active, 0);
     assert.equal(b.lastError, "paused");
@@ -148,31 +148,17 @@ test("listUnsentTargets honours the limit", async () => {
   }
 });
 
-test("listUsedQuotes returns distinct sent quotes, newest first, within the limit", async () => {
-  const { db, close } = setup();
+test("readLatestAiChithi returns only the newest AI-generated chithi", async () => {
+  const { db, sqlite, close } = setup();
   try {
-    await upsertTargets(db, [
-      { username: "A", source: "room_topic" },
-      { username: "B", source: "room_topic" },
-      { username: "C", source: "room_topic" },
-    ], 1000);
-    await markSent(db, "A", 1100, "quote one");
-    await markSent(db, "B", 1200, "quote one");
-    await markSent(db, "C", 1300, "quote two");
-    assert.deepEqual(await listUsedQuotes(db, 10), ["quote two", "quote one"]);
-    assert.deepEqual(await listUsedQuotes(db, 1), ["quote two"]);
-  } finally {
-    close();
-  }
-});
-
-test("listUsedQuotes keeps every quote sent to a target across re-sends", async () => {
-  const { db, close } = setup();
-  try {
-    await upsertTargets(db, [{ username: "A", source: "room_topic" }], 1000);
-    await markSent(db, "A", 1100, "first quote");
-    await markSent(db, "A", 1200, "second quote");
-    assert.deepEqual(await listUsedQuotes(db, 10), ["second quote", "first quote"]);
+    const insert = (id: string, content: string, source: string, generatedFor: number) =>
+      sqlite
+        .prepare("INSERT INTO chithis (id, content, source, generated_for, paper_style, created_at, updated_at) VALUES (?, ?, ?, ?, 'classic', 1, 1)")
+        .run(id, content, source, generatedFor);
+    insert("manual", "manual chithi", "manual", 3000);
+    insert("old", "older ai chithi", "ai", 1000);
+    insert("new", "newest ai chithi", "ai", 2000);
+    assert.equal(await readLatestAiChithi(db), "newest ai chithi");
   } finally {
     close();
   }
@@ -201,7 +187,7 @@ test("listActiveTargets includes already-sent targets and excludes inactive ones
       { username: "B", source: "room_topic" },
       { username: "C", source: "room_topic" },
     ], 1000);
-    await markSent(db, "A", 1100, "old quote");
+    await markSent(db, "A", 1100, "old chithi");
     await markVerified(db, "B", "pid-b", 1200, 1);
     await markUnverified(db, "C", 1300, "paused");
     assert.deepEqual((await listActiveTargets(db, 10)).map((r) => r.username).sort(), ["A", "B"]);
