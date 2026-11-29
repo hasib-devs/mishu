@@ -11,7 +11,6 @@ import {
   markNotSeen,
   markUnverified,
   markVerified,
-  readLatestAiChithi,
   readLatestSnapshotTexts,
   upsertTargets,
 } from "../worker/chithi-links/db.ts";
@@ -143,22 +142,6 @@ test("listUnsentTargets honours the limit", async () => {
       { username: "B", source: "room_topic" },
     ], 1000);
     assert.deepEqual((await listUnsentTargets(db, 1)).map((row) => row.username), ["B"]);
-  } finally {
-    close();
-  }
-});
-
-test("readLatestAiChithi returns only the newest AI-generated chithi", async () => {
-  const { db, sqlite, close } = setup();
-  try {
-    const insert = (id: string, content: string, source: string, generatedFor: number) =>
-      sqlite
-        .prepare("INSERT INTO chithis (id, content, source, generated_for, paper_style, created_at, updated_at) VALUES (?, ?, ?, ?, 'classic', 1, 1)")
-        .run(id, content, source, generatedFor);
-    insert("manual", "manual chithi", "manual", 3000);
-    insert("old", "older ai chithi", "ai", 1000);
-    insert("new", "newest ai chithi", "ai", 2000);
-    assert.equal(await readLatestAiChithi(db), "newest ai chithi");
   } finally {
     close();
   }

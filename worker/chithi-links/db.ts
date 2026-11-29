@@ -83,17 +83,6 @@ export async function readLatestSnapshotTexts(
   };
 }
 
-/** Content of the newest AI-generated Bangla chithi, or null if none exists. */
-export async function readLatestAiChithi(db: D1Database): Promise<string | null> {
-  const row = await db
-    .prepare(
-      "SELECT content FROM chithis WHERE source = 'ai' " +
-        "ORDER BY generated_for DESC, created_at DESC, id DESC LIMIT 1",
-    )
-    .first<{ content: string }>();
-  return row?.content ?? null;
-}
-
 /**
  * Insert new targets and refresh `last_seen_at` for known ones. Usernames are
  * matched case-insensitively; the first-seen spelling and source are kept.

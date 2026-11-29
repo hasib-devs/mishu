@@ -1,3 +1,4 @@
+import { generateTargetChithi, normalizeChithi } from "../chithi/generate.ts";
 import { extractChithiUsernames } from "./extract.ts";
 import {
   listActiveTargets,
@@ -7,7 +8,6 @@ import {
   markSent,
   markUnverified,
   markVerified,
-  readLatestAiChithi,
   readLatestSnapshotTexts,
   upsertTargets,
 } from "./db.ts";
@@ -29,7 +29,7 @@ export interface PipelineOptions {
   maxSends?: number;
   readTexts?: (db: D1Database) => Promise<{ topics: string[]; bios: string[] }>;
   verify?: (username: string) => Promise<ChithiProfile | null>;
-  readChithi?: (db: D1Database) => Promise<string | null>;
+  generate?: (avoid: string[]) => Promise<string>;
   send?: (items: { username: string; content: string }[]) => Promise<SendResult[]>;
 }
 
@@ -39,7 +39,7 @@ function errorMessage(err: unknown): string {
 
 /**
  * Post-scrape pipeline: discover chithi.me links, verify profiles, and send the
- * hour's AI-generated Bangla chithi to every active target through the browser.
+ * fresh, unique Bangla chithi to every active target through the browser.
  * External calls are injectable so the whole flow is unit-testable without
  * network, an AI key or a browser.
  */
@@ -53,7 +53,10 @@ export async function runChithiLinkPipeline(
   const readTexts = options.readTexts ?? readLatestSnapshotTexts;
   const verify =
     options.verify ?? ((username: string) => verifyChithiProfile(username));
-  const readChithi = options.readChithi ?? ((d1: D1Database) => readLatestAiChithi(d1));
+  const generate =
+    options.generate ??
+    ((avoid: string[]) =>
+      generateTargetChithi(env as unknown as Record<string, unknown>, { avoid }));
   const send = options.send ?? ((items) => sendLetters(env, items));
 
   // Phase 1 — discover from the newest snapshot's topics and bios.
@@ -94,43 +97,43 @@ export async function runChithiLinkPipeline(
     }
   }
 
-  // Phase 3 — the hourly Bangla chithi is the same for every active target.
+  // Phase 3 — a fresh Bangla chithi for each target; no two letters in this
+  // run are allowed to be the same.
   let sent = 0;
   let failed = 0;
+  const items: { username: string; content: string }[] = [];
+  const letters = new Map<string, string>();
+  const used: string[] = [];
   const activeTargets = (await listActiveTargets(db, 1000))
     .filter((target) => present.has(target.username.toLowerCase()))
     .slice(0, maxSends);
-
-  let chithi: string | null = null;
-  let readError: string | null = null;
-  try {
-    chithi = await readChithi(db);
-  } catch (err) {
-    readError = errorMessage(err);
-  }
-
-  if (!chithi) {
-    const reason = readError ?? "no AI chithi available";
-    for (const target of activeTargets) {
-      await markSendFailed(db, target.username, now, reason);
+  for (const target of activeTargets) {
+    try {
+      const chithi = await generate([...used]);
+      const key = normalizeChithi(chithi);
+      if (used.includes(key)) {
+        await markSendFailed(db, target.username, now, "duplicate chithi");
+        failed += 1;
+        continue;
+      }
+      used.push(key);
+      items.push({ username: target.username, content: chithi });
+      letters.set(target.username, chithi);
+    } catch (err) {
+      await markSendFailed(db, target.username, now, errorMessage(err));
       failed += 1;
     }
-  } else {
-    const content = chithi;
-    const items = activeTargets.map((target) => ({
-      username: target.username,
-      content,
-    }));
-    // Phase 4 — one browser session for the whole batch; failures stay local.
-    if (items.length > 0) {
-      for (const result of await send(items)) {
-        if (result.ok) {
-          await markSent(db, result.username, now, content);
-          sent += 1;
-        } else {
-          await markSendFailed(db, result.username, now, result.error ?? "send failed");
-          failed += 1;
-        }
+  }
+
+  // Phase 4 — one browser session for the whole batch; failures stay local.
+  if (items.length > 0) {
+    for (const result of await send(items)) {
+      if (result.ok) {
+        await markSent(db, result.username, now, letters.get(result.username) ?? "");
+        sent += 1;
+      } else {
+        await markSendFailed(db, result.username, now, result.error ?? "send failed");
+        failed += 1;
       }
     }
   }

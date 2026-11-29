@@ -25,6 +25,37 @@ export function hourStart(ms: number): number {
   return Math.floor(ms / 3_600_000) * 3_600_000;
 }
 
+export function normalizeChithi(text: string): string {
+  return text.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+const MAX_TARGET_ATTEMPTS = 3;
+
+export type TargetChithiOptions = {
+  avoid?: string[];
+  complete?: (prompt: string) => Promise<string>;
+};
+
+/**
+ * Generate one Bangla letter for a single link target. Nothing is stored in
+ * `chithis` (that table has one row per hour); the pipeline sends the returned
+ * text directly. The model is deterministic for a fixed prompt, so pass the
+ * letters already used in this run in `avoid`.
+ */
+export async function generateTargetChithi(
+  env: Record<string, unknown>,
+  options: TargetChithiOptions = {},
+): Promise<string> {
+  const used = (options.avoid ?? []).map(normalizeChithi).filter((text) => text.length > 0);
+  const complete = options.complete ?? ((prompt: string) => defaultComplete(env, prompt));
+  for (let attempt = 0; attempt < MAX_TARGET_ATTEMPTS; attempt += 1) {
+    const text = (await complete(letterPrompt(pickVibe()))).trim();
+    if (text.length === 0) throw new Error("Generated letter is empty");
+    if (!used.includes(normalizeChithi(text))) return text.slice(0, 600);
+  }
+  throw new Error("Generated letter duplicates a previously used letter");
+}
+
 async function defaultComplete(env: Record<string, unknown>, prompt: string): Promise<string> {
   const apiKey = (env.NVIDIA_API_KEY as string) || (env.VITE_NVIDIA_API_KEY as string);
   if (!apiKey) throw new Error("NVIDIA_API_KEY is not configured");

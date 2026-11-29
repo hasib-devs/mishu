@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createFakeD1 } from "./support/fake-d1.ts";
 import { dbFor } from "../worker/chithi/db.ts";
-import { generateHourlyChithi } from "../worker/chithi/generate.ts";
+import { generateHourlyChithi, generateTargetChithi } from "../worker/chithi/generate.ts";
 import { stubNvidiaFetch } from "./support/fake-nvidia-fetch.ts";
 
 const hour = 1_760_000_000_000 - (1_760_000_000_000 % 3_600_000);
@@ -63,4 +63,43 @@ test("uses the requested vibe in the letter prompt", async () => {
   });
   assert.match(prompt, /মিষ্টি/);
   assert.doesNotMatch(prompt, /language[- ]learning/i);
+});
+
+test("generates a trimmed letter for a single target without a database", async () => {
+  const text = await generateTargetChithi({} as never, {
+    complete: async () => "  নতুন চিঠি  ",
+  });
+  assert.equal(text, "নতুন চিঠি");
+});
+
+test("retries a letter already used for another target", async () => {
+  const used = "একই চিঠি";
+  let calls = 0;
+  const prompts: string[] = [];
+  const text = await generateTargetChithi({} as never, {
+    avoid: [used],
+    complete: async (prompt) => {
+      prompts.push(prompt);
+      calls += 1;
+      return calls === 1 ? used : "নতুন চিঠি";
+    },
+  });
+  assert.equal(text, "নতুন চিঠি");
+  assert.equal(calls, 2);
+  assert.match(prompts[1], /Bengali|Bangla/);
+});
+
+test("rejects an empty letter and repeated duplicates", async () => {
+  await assert.rejects(
+    () => generateTargetChithi({} as never, { complete: async () => "   " }),
+    /empty/i,
+  );
+  await assert.rejects(
+    () =>
+      generateTargetChithi({} as never, {
+        avoid: ["same letter"],
+        complete: async () => "same letter",
+      }),
+    /duplicate/i,
+  );
 });

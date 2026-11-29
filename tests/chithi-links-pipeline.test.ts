@@ -60,10 +60,14 @@ function addSnapshot(
 }
 
 function deps(overrides: Record<string, unknown> = {}) {
+  let generated = 0;
   return {
     readTexts: readLatestSnapshotTexts,
     verify: async (username: string) => ({ id: `pid-${username}`, username, paused: false }),
-    readChithi: async () => CHITHI,
+    generate: async () => {
+      generated += 1;
+      return `${CHITHI} ${generated}`;
+    },
     send: async (items: { username: string }[]) => items.map((item) => ({ username: item.username, ok: true })),
     now: 1000,
     ...overrides,
@@ -171,7 +175,7 @@ test("active users are sent the current hourly chithi on later runs", async () =
     await markSent(db, "A", 700, "old chithi");
     const result = await runChithiLinkPipeline({} as Env, db, deps());
     assert.equal(result.sent, 1);
-    assert.equal((await listTargets(db, 10))[0].lastChithi, CHITHI);
+    assert.ok((await listTargets(db, 10))[0].lastChithi?.startsWith(CHITHI));
   } finally {
     close();
   }
@@ -204,7 +208,7 @@ test("a failed send is recorded without blocking the next run", async () => {
   }
 });
 
-test("a chithi read failure is recorded for every target and nothing is sent", async () => {
+test("a generation failure is recorded for every target and nothing is sent", async () => {
   const { db, close } = setup(["https://chithi.me/A", "https://chithi.me/B"], []);
   try {
     let sentCalls = 0;
@@ -212,8 +216,8 @@ test("a chithi read failure is recorded for every target and nothing is sent", a
       {} as Env,
       db,
       deps({
-        readChithi: async () => {
-          throw new Error("D1 unavailable");
+        generate: async () => {
+          throw new Error("AI unavailable");
         },
         send: async (items: { username: string }[]) => {
           sentCalls += items.length;
@@ -224,7 +228,7 @@ test("a chithi read failure is recorded for every target and nothing is sent", a
     assert.equal(result.sent, 0);
     assert.equal(result.failed, 2);
     assert.equal(sentCalls, 0);
-    assert.ok((await listTargets(db, 10)).every((row) => row.lastError === "D1 unavailable"));
+    assert.ok((await listTargets(db, 10)).every((row) => row.lastError === "AI unavailable"));
   } finally {
     close();
   }

@@ -13,7 +13,7 @@ discovered in community pages.
 | Chat | `/` | Streamed replies from a curated NVIDIA model catalog, selectable reasoning effort, persistent threads, a server-side `runCommand` tool, and markdown/syntax-highlighted output. |
 | Chithi | `/chithi` | AI-generated letters, one per UTC hour slot, with paper-style rendering. Supports browse/create/edit/delete and hourly generation. |
 | Free4Talk | `/free4talk` | Hourly scrape of public Free4Talk rooms with KPIs, language trends, hourly activity, top owners/users, and a filterable live room list. Raw rows are pruned daily; compact daily rollups are kept permanently. |
-| Chithi links | `/chithi-links` | Finds `chithi.me/<username>` links in room topics and bios, verifies the profiles, and sends each one the hour's AI-generated Bangla chithi through browser automation. Read API plus a token-gated manual trigger. |
+| Chithi links | `/chithi-links` | Finds `chithi.me/<username>` links in room topics and bios, verifies the profiles, and generates a fresh Bangla chithi for each one before sending through browser automation. Read API plus a token-gated manual trigger. |
 
 The header countdown reads `GET /api/schedule` to show the next hourly and daily
 run, computed from the same cron expressions the Worker uses.

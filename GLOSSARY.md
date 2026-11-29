@@ -124,9 +124,10 @@ in `f4t_snapshots` with its `f4t_rooms` and `f4t_participants` rows
 room topics or participant bios, persisted in `f4t_chithi_targets` because raw
 `f4t_*` rows are pruned by the daily rollup (`migrations/0005_chithi_links.sql`).
 
-**hourly chithi delivery** — The newest AI-generated Bangla chithi in `chithis`
-is sent to every active chithi.me target once per hourly run; the last text sent
-is kept in `f4t_chithi_targets.last_chithi`. Quote generation and the old
+**fresh chithi delivery** — Each hourly run generates a new Bangla letter per
+active chithi.me target with `generateTargetChithi()` and sends it; the exact
+text sent is kept in `f4t_chithi_targets.last_chithi`. Letters are not stored in
+`chithis` (one row per hour). Quote generation and the old
 `f4t_chithi_quote_history` table were removed in
 `migrations/0007_send_chithi_instead_of_quotes.sql`.
 
