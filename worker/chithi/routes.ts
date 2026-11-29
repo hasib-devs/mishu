@@ -2,8 +2,10 @@ import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 
+import { pageOffset, paginated } from "../pagination.ts";
 import { dbFor } from "./db.ts";
 import {
+  countChithis,
   createChithi,
   deleteChithi,
   getChithi,
@@ -48,8 +50,13 @@ chithiApp.get(
     }
   }),
   async (c) => {
-    const { limit } = c.req.valid("query");
-    return c.json(await listChithis(dbFor(c.env.DB), limit));
+    const { page, limit } = c.req.valid("query");
+    const db = dbFor(c.env.DB);
+    const [items, total] = await Promise.all([
+      listChithis(db, limit, pageOffset(page, limit)),
+      countChithis(db),
+    ]);
+    return c.json(paginated(items, { page, limit }, total));
   },
 );
 

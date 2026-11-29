@@ -132,15 +132,24 @@ export async function upsertTargets(
 export async function listTargets(
   db: D1Database,
   limit: number,
+  offset = 0,
 ): Promise<TargetRow[]> {
   const { results } = await db
     .prepare(
       `SELECT ${COLUMNS} FROM f4t_chithi_targets ` +
-        "ORDER BY last_seen_at DESC, username DESC LIMIT ?",
+        "ORDER BY last_seen_at DESC, username DESC LIMIT ? OFFSET ?",
     )
-    .bind(limit)
+    .bind(limit, offset)
     .all<TargetDbRow>();
   return results.map(mapTarget);
+}
+
+/** Total number of discovered targets, across every page. */
+export async function countTargets(db: D1Database): Promise<number> {
+  const row = await db
+    .prepare("SELECT COUNT(*) AS count FROM f4t_chithi_targets")
+    .first<{ count: number }>();
+  return Number(row?.count ?? 0);
 }
 
 /** Active targets that have never received a chithi. */

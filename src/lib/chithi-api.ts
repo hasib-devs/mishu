@@ -1,3 +1,5 @@
+import { DEFAULT_PAGE_SIZE, type Paginated } from "./pagination.ts";
+
 export type PaperStyle = "classic" | "modern" | "minimal";
 
 export type Chithi = {
@@ -35,8 +37,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
-export function listChithis(limit = 50): Promise<Chithi[]> {
-  return request<Chithi[]>(`/api/chithis?limit=${limit}`);
+export function listChithis(
+  page = 1,
+  limit = DEFAULT_PAGE_SIZE,
+): Promise<Paginated<Chithi>> {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  return request<Paginated<Chithi>>(`/api/chithis?${params.toString()}`);
 }
 
 export function createChithi(content: string, options: CreateChithiOptions = {}): Promise<Chithi> {

@@ -11,9 +11,9 @@ test("client sends the right paths, JSON bodies and errors on non-2xx", async ()
   }) as typeof fetch;
   try {
     await createChithi("হ্যাঁ");
-    await listChithis(25);
+    await listChithis(1, 25);
     await updateChithi("c1", "নতুন");
-    assert.deepEqual(calls.map((c) => c.url), ["/api/chithis", "/api/chithis?limit=25", "/api/chithis/c1"]);
+    assert.deepEqual(calls.map((c) => c.url), ["/api/chithis", "/api/chithis?page=1&limit=25", "/api/chithis/c1"]);
     assert.equal(calls[0].init?.method, "POST");
     assert.deepEqual(JSON.parse(String(calls[0].init?.body)), { content: "হ্যাঁ" });
     assert.equal(calls[2].init?.method, "PATCH");

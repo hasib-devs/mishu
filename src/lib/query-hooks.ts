@@ -16,6 +16,7 @@ import {
   type Chithi,
   type PaperStyle,
 } from "@/lib/chithi-api";
+import type { Paginated } from "./pagination.ts";
 
 export type CreateChithiArgs = {
   content: string;
@@ -52,10 +53,10 @@ export function useThread(threadId: string | null) {
   });
 }
 
-export function useChithis() {
-  return useQuery<Chithi[], Error>({
-    queryKey: ["chithis"],
-    queryFn: () => listChithis(),
+export function useChithis(page = 1) {
+  return useQuery<Paginated<Chithi>, Error>({
+    queryKey: ["chithis", page],
+    queryFn: () => listChithis(page),
   });
 }
 

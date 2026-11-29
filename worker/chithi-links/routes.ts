@@ -1,8 +1,10 @@
+import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 
 import { runHourlyJobs, type HourlyRunResult } from "../hourly.ts";
-import { listTargets } from "./db.ts";
+import { pageOffset, paginated, paginationQuerySchema } from "../pagination.ts";
+import { countTargets, listTargets } from "./db.ts";
 
 export type HourlyRunner = (env: Env) => Promise<HourlyRunResult>;
 
@@ -21,17 +23,22 @@ export function createChithiLinksApp(runJob: HourlyRunner = runHourlyJobs) {
     }),
   );
 
-  function clampLimit(raw: string | null, def: number): number {
-    if (!raw) return def;
-    const n = Number(raw);
-    if (!Number.isFinite(n)) return def;
-    return Math.min(100, Math.max(1, Math.floor(n)));
-  }
-
-  app.get("/api/chithi-links", async (c) => {
-    const limit = clampLimit(c.req.query("limit") ?? null, 100);
-    return c.json(await listTargets(c.env.DB, limit));
-  });
+  app.get(
+    "/api/chithi-links",
+    zValidator("query", paginationQuerySchema, (result, c) => {
+      if (!result.success) {
+        return c.json({ error: "Invalid request", details: result.error.issues }, 400);
+      }
+    }),
+    async (c) => {
+      const { page, limit } = c.req.valid("query");
+      const [items, total] = await Promise.all([
+        listTargets(c.env.DB, limit, pageOffset(page, limit)),
+        countTargets(c.env.DB),
+      ]);
+      return c.json(paginated(items, { page, limit }, total));
+    },
+  );
 
   app.post("/api/chithi-links/run", async (c) => {
     const expected = (c.env as Env & { MANUAL_RUN_TOKEN?: string }).MANUAL_RUN_TOKEN;

@@ -87,14 +87,16 @@ export function ChithiLinksPage() {
       "7568d839363586c3f1d5d0e82318b367",
   );
   const [runMessage, setRunMessage] = React.useState<string | null>(null);
+  const [page, setPage] = React.useState(1);
   const targetsQ = useQuery({
-    queryKey: ["chithi-links"],
-    queryFn: () => fetchChithiTargets(100),
+    queryKey: ["chithi-links", page],
+    queryFn: () => fetchChithiTargets(page),
   });
   const run = useMutation({
     mutationFn: () => triggerHourlyRun(token.trim()),
     onSuccess: (result: HourlyRunResult) => {
       sessionStorage.setItem("manual-run-token", token.trim());
+      setPage(1);
       queryClient.invalidateQueries({ queryKey: ["chithi-links"] });
       const chithi = result.chithi.ok
         ? "letter ok"
@@ -112,7 +114,9 @@ export function ChithiLinksPage() {
         `Run failed: ${err instanceof Error ? err.message : String(err)}`,
       ),
   });
-  const targets = React.useMemo(() => targetsQ.data ?? [], [targetsQ.data]);
+  const targets = React.useMemo(() => targetsQ.data?.items ?? [], [targetsQ.data]);
+  const total = targetsQ.data?.total ?? 0;
+  const totalPages = targetsQ.data?.totalPages ?? 1;
 
   const sent = targets.filter((target) => target.lastSentAt !== null).length;
   const active = targets.filter((target) => target.active === 1).length;
@@ -189,7 +193,7 @@ export function ChithiLinksPage() {
         <section className="grid gap-4 sm:grid-cols-3">
           <div className="rounded-xl border p-4">
             <p className="text-sm text-muted-foreground">Discovered</p>
-            <p className="text-2xl font-semibold">{targets.length}</p>
+            <p className="text-2xl font-semibold">{total}</p>
           </div>
           <div className="rounded-xl border p-4">
             <p className="text-sm text-muted-foreground">Valid profiles</p>
@@ -204,8 +208,9 @@ export function ChithiLinksPage() {
         {!targetsQ.isLoading && targets.length === 0 ? (
           <div className="rounded-2xl border border-dashed py-20 text-center">
             <p className="text-sm text-muted-foreground">
-              No chithi.me links yet — the next hourly scrape will populate this
-              list.
+              {page === 1
+                ? "No chithi.me links yet — the next hourly scrape will populate this list."
+                : "No targets on this page."}
             </p>
           </div>
         ) : (
@@ -226,6 +231,30 @@ export function ChithiLinksPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {!targetsQ.isLoading && totalPages > 1 && (
+          <div className="flex items-center justify-center gap-4">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+            >
+              Previous
+            </Button>
+            <span role="status" className="text-sm text-muted-foreground">
+              Page {page} of {totalPages}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= totalPages}
+              onClick={() => setPage((current) => current + 1)}
+            >
+              Next
+            </Button>
           </div>
         )}
       </div>

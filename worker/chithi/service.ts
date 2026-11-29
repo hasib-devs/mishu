@@ -24,8 +24,17 @@ export type PatchChithiInput = {
   generatedFor?: number | null;
 };
 
-export function listChithis(db: ChithiDb, limit: number): Promise<ChithiRow[]> {
-  return db.select().from(chithis).orderBy(desc(chithis.created_at)).limit(limit);
+export function listChithis(
+  db: ChithiDb,
+  limit: number,
+  offset = 0,
+): Promise<ChithiRow[]> {
+  return db.select().from(chithis).orderBy(desc(chithis.created_at)).limit(limit).offset(offset);
+}
+
+export async function countChithis(db: ChithiDb): Promise<number> {
+  const rows = await db.select({ id: chithis.id }).from(chithis);
+  return rows.length;
 }
 
 export async function getChithi(db: ChithiDb, id: string): Promise<ChithiRow | null> {

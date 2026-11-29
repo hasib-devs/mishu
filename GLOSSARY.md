@@ -131,6 +131,13 @@ text sent is kept in `f4t_chithi_targets.last_chithi`. Letters are not stored in
 `f4t_chithi_quote_history` table were removed in
 `migrations/0007_send_chithi_instead_of_quotes.sql`.
 
+## Pagination
+
+Both `GET /api/chithis` and `GET /api/chithi-links` accept `page` (default 1)
+and `limit` (default 20, max 100) and return `{ items, page, limit, total,
+totalPages }` from `worker/pagination.ts`. `totalPages` is at least 1; an empty
+list is page 1 of 1.
+
 ## Scheduling
 
 **hourly job** — `runHourlyJobs`: Chithi generation → Free4Talk scrape → link

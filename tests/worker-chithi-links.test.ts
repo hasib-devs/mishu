@@ -28,8 +28,8 @@ test("GET /api/chithi-links returns the discovered targets", async () => {
     ], 1000);
     const response = await get("/api/chithi-links", env);
     assert.equal(response.status, 200);
-    const body = (await response.json()) as { username: string }[];
-    assert.deepEqual(body.map((row) => row.username), ["B", "A"]);
+    const body = (await response.json()) as { items: { username: string }[] };
+    assert.deepEqual(body.items.map((row) => row.username), ["B", "A"]);
   } finally {
     close();
   }
@@ -43,8 +43,32 @@ test("limit query bounds the result", async () => {
       { username: "B", source: "user_bio" },
     ], 1000);
     const response = await get("/api/chithi-links?limit=1", env);
-    const body = (await response.json()) as { username: string }[];
-    assert.equal(body.length, 1);
+    const body = (await response.json()) as { items: { username: string }[] };
+    assert.equal(body.items.length, 1);
+  } finally {
+    close();
+  }
+});
+
+test("GET /api/chithi-links paginates 20 targets per page by default", async () => {
+  const { db, env, close } = setup();
+  try {
+    await upsertTargets(
+      db,
+      Array.from({ length: 21 }, (_, i) => ({ username: `u${i}`, source: "room_topic" })),
+      1000,
+    );
+    type Page = { items: { username: string }[]; page: number; limit: number; total: number; totalPages: number };
+    const first = (await (await get("/api/chithi-links", env)).json()) as Page;
+    assert.equal(first.items.length, 20);
+    assert.equal(first.page, 1);
+    assert.equal(first.limit, 20);
+    assert.equal(first.total, 21);
+    assert.equal(first.totalPages, 2);
+    const second = (await (await get("/api/chithi-links?page=2", env)).json()) as Page;
+    assert.equal(second.items.length, 1);
+    assert.equal(second.page, 2);
+    assert.equal((await get("/api/chithi-links?page=0", env)).status, 400);
   } finally {
     close();
   }

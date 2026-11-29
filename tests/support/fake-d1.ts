@@ -28,8 +28,16 @@ export function createFakeD1(
       );
     }
 
-    if (/limit\s+\?/i.test(sql)) {
-      rows = rows.slice(0, Number(args[args.length - 1]));
+    const placeholderIndexAt = (position: number) =>
+      (sql.slice(0, position).match(/\?/g) ?? []).length;
+    const offsetMatch = /offset\s+\?/i.exec(sql);
+    if (offsetMatch) {
+      const offset = Number(args[placeholderIndexAt(offsetMatch.index)]);
+      rows = rows.slice(offset);
+    }
+    const limitMatch = /limit\s+\?/i.exec(sql);
+    if (limitMatch) {
+      rows = rows.slice(0, Number(args[placeholderIndexAt(limitMatch.index)]));
     }
 
     return rows.map(({ row }) => ({ ...row }));

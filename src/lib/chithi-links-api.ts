@@ -1,3 +1,5 @@
+import { DEFAULT_PAGE_SIZE, type Paginated } from "./pagination.ts";
+
 export type ChithiTarget = {
   username: string;
   profileId: string | null;
@@ -42,9 +44,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
-export function fetchChithiTargets(limit = 100): Promise<ChithiTarget[]> {
-  const params = new URLSearchParams({ limit: String(limit) });
-  return request<ChithiTarget[]>(`/api/chithi-links?${params.toString()}`);
+export function fetchChithiTargets(
+  page = 1,
+  limit = DEFAULT_PAGE_SIZE,
+): Promise<Paginated<ChithiTarget>> {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  return request<Paginated<ChithiTarget>>(`/api/chithi-links?${params.toString()}`);
 }
 
 export function triggerHourlyRun(token: string): Promise<HourlyRunResult> {

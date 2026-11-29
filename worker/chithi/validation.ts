@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { paginationQuerySchema } from "../pagination.ts";
+
 const content = z.string().trim().min(1).max(600);
 
 export const paperStyleSchema = z.enum(["classic", "modern", "minimal"]);
@@ -29,6 +31,4 @@ export const patchChithiSchema = z
     "Provide content, paper_style or generated_for",
   );
 
-export const listQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-});
+export const listQuerySchema = paginationQuerySchema;

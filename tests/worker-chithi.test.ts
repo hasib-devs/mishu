@@ -23,9 +23,30 @@ test("POST creates a letter and GET list/get-id return it", async () => {
   assert.equal(row.source, "manual");
   const list = await worker.fetch(new Request(`${base}/api/chithis`), envFor(fake));
   assert.equal(list.status, 200);
-  assert.deepEqual((await list.json() as Array<{ id: string }>).map((r) => r.id), [row.id]);
+  assert.deepEqual((await list.json() as { items: { id: string }[] }).items.map((r) => r.id), [row.id]);
   const one = await worker.fetch(new Request(`${base}/api/chithis/${row.id}`), envFor(fake));
   assert.equal((await one.json() as { content: string }).content, "চিঠি");
+});
+
+
+test("GET /api/chithis paginates 20 items per page by default", async () => {
+  const fake = createFakeD1({ threads: [], messages: [], chithis: [] });
+  for (let i = 0; i < 21; i += 1) {
+    const created = await worker.fetch(json("/api/chithis", "POST", { content: `letter ${i}` }), envFor(fake));
+    assert.equal(created.status, 201);
+  }
+  type Page = { items: { content: string }[]; page: number; limit: number; total: number; totalPages: number };
+  const first = await (await worker.fetch(new Request(`${base}/api/chithis`), envFor(fake))).json() as Page;
+  assert.equal(first.items.length, 20);
+  assert.equal(first.page, 1);
+  assert.equal(first.limit, 20);
+  assert.equal(first.total, 21);
+  assert.equal(first.totalPages, 2);
+  const second = await (await worker.fetch(new Request(`${base}/api/chithis?page=2`), envFor(fake))).json() as Page;
+  assert.equal(second.items.length, 1);
+  assert.equal(second.page, 2);
+  const bad = await worker.fetch(new Request(`${base}/api/chithis?page=0`), envFor(fake));
+  assert.equal(bad.status, 400);
 });
 
 test("PATCH returns the updated row and DELETE removes it", async () => {
@@ -112,7 +133,7 @@ test("invalid paper style and non-hour-aligned slot return 400", async () => {
   }), envFor(fake));
   assert.equal(badSlot.status, 400);
   const list = await worker.fetch(new Request(`${base}/api/chithis`), envFor(fake));
-  assert.deepEqual(await list.json(), []);
+  assert.deepEqual(await list.json(), { items: [], page: 1, limit: 20, total: 0, totalPages: 1 });
 });
 
 test("PATCH with paper_style only updates the style and keeps the content", async () => {

@@ -16,10 +16,12 @@ import { paperClass } from "./paper-style-utils";
 
 export function ChithiDashboard() {
   const location = useLocation();
-  const chithisQuery = useChithis();
+  const [page, setPage] = React.useState(1);
+  const chithisQuery = useChithis(page);
   const deleteMutation = useDeleteChithiMutation();
 
-  const items = chithisQuery.data ?? [];
+  const items = chithisQuery.data?.items ?? [];
+  const totalPages = chithisQuery.data?.totalPages ?? 1;
   const loading = chithisQuery.isLoading;
   const queryError = chithisQuery.isError
     ? chithisQuery.error instanceof Error
@@ -65,7 +67,7 @@ export function ChithiDashboard() {
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">Chithi</h1>
             <p className="text-sm text-muted-foreground">
-              Your letters, one page.
+              Your letters, 20 per page.
             </p>
           </div>
           <div className="flex gap-2">
@@ -175,6 +177,30 @@ export function ChithiDashboard() {
                 </div>
               </article>
             ))}
+          </div>
+        )}
+
+        {!loading && totalPages > 1 && (
+          <div className="flex items-center justify-center gap-4">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+            >
+              Previous
+            </Button>
+            <span role="status" className="text-sm text-muted-foreground">
+              Page {page} of {totalPages}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= totalPages}
+              onClick={() => setPage((current) => current + 1)}
+            >
+              Next
+            </Button>
           </div>
         )}
       </div>

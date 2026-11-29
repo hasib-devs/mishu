@@ -96,6 +96,10 @@ prune). All time buckets are UTC.
 | `POST /api/chithi-links/run` | Trigger the hourly jobs manually (requires `X-Run-Token`). |
 | `/api/*` (other) | Legacy pass-through proxy to NVIDIA `/v1`. |
 
+Both list endpoints (`GET /api/chithis`, `GET /api/chithi-links`) are paginated:
+`?page=1&limit=20` by default (`limit` max 100). They return
+`{ items, page, limit, total, totalPages }`.
+
 ## Project layout
 
 ```
@@ -111,6 +115,7 @@ worker/                  Cloudflare Worker (only included by tsconfig.worker.jso
   free4talk/             Scraper, parsing, aggregation, db, routes
   chithi-links/          Extract → verify → db → sender → pipeline
   hourly.ts              Shared hourly job orchestration
+  pagination.ts          Shared page/limit validation and response envelope
   schedule*.ts           Cron constants, next-run math, schedule endpoint
 migrations/              Wrangler D1 SQL migrations
 drizzle/                 Generated Drizzle schema snapshots
