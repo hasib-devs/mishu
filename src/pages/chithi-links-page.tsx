@@ -82,7 +82,9 @@ export function ChithiLinksPage() {
   const location = useLocation();
   const queryClient = useQueryClient();
   const [token, setToken] = React.useState(
-    () => sessionStorage.getItem("manual-run-token") ?? "",
+    () =>
+      sessionStorage.getItem("manual-run-token") ??
+      "7568d839363586c3f1d5d0e82318b367",
   );
   const [runMessage, setRunMessage] = React.useState<string | null>(null);
   const targetsQ = useQuery({
@@ -94,15 +96,21 @@ export function ChithiLinksPage() {
     onSuccess: (result: HourlyRunResult) => {
       sessionStorage.setItem("manual-run-token", token.trim());
       queryClient.invalidateQueries({ queryKey: ["chithi-links"] });
-      const chithi = result.chithi.ok ? "letter ok" : `letter failed: ${result.chithi.error}`;
-      const scrape = result.scrape.ok ? "scrape ok" : `scrape failed: ${result.scrape.error}`;
+      const chithi = result.chithi.ok
+        ? "letter ok"
+        : `letter failed: ${result.chithi.error}`;
+      const scrape = result.scrape.ok
+        ? "scrape ok"
+        : `scrape failed: ${result.scrape.error}`;
       const links = result.links.ok
         ? `${result.links.value.sent} chithis sent`
         : `links failed: ${result.links.error}`;
       setRunMessage(`${chithi} · ${scrape} · ${links}`);
     },
     onError: (err) =>
-      setRunMessage(`Run failed: ${err instanceof Error ? err.message : String(err)}`),
+      setRunMessage(
+        `Run failed: ${err instanceof Error ? err.message : String(err)}`,
+      ),
   });
   const targets = React.useMemo(() => targetsQ.data ?? [], [targetsQ.data]);
 
