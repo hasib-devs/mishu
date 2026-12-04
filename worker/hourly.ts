@@ -7,6 +7,7 @@ import { dbFor } from "./chithi/db.ts";
 import { generateHourlyChithi } from "./chithi/generate.ts";
 import type { PipelineResult } from "./chithi-links/pipeline.ts";
 import { runChithiLinkPipeline } from "./chithi-links/pipeline.ts";
+import type { VisitUserResult } from "./free4talk/visit-user.ts";
 
 export type StepResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -20,12 +21,14 @@ export interface HourlyRunResult {
   chithi: StepResult<string | null>;
   scrape: StepResult<ScrapeSummary>;
   links: StepResult<PipelineResult>;
+  visitUser: StepResult<VisitUserResult>;
 }
 
 export interface HourlyDeps {
   chithi?: (env: Env) => Promise<string | null>;
   scrape?: (env: Env) => Promise<ScrapeSummary>;
   links?: (env: Env) => Promise<PipelineResult>;
+  visitUser?: (env: Env) => Promise<VisitUserResult>;
 }
 
 function errorMessage(err: unknown): string {
@@ -60,12 +63,19 @@ export async function runHourlyJobs(
       return scrapeFree4Talk(e);
     });
   const links = deps.links ?? ((e: Env) => runChithiLinkPipeline(e, e.DB));
+  const visitUser =
+    deps.visitUser ??
+    (async (e: Env) => {
+      const { visitUserProfile } = await import("./free4talk/visit-user.ts");
+      return visitUserProfile(e);
+    });
 
   const chithi = await attempt(() => generate(env));
   const scraped = await attempt(() => scrape(env));
   const linked: StepResult<PipelineResult> = scraped.ok
     ? await attempt(() => links(env))
     : { ok: false, error: "scrape failed" };
+  const visited = await attempt(() => visitUser(env));
 
-  return { chithi, scrape: scraped, links: linked };
+  return { chithi, scrape: scraped, links: linked, visitUser: visited };
 }
