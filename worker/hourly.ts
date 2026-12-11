@@ -9,7 +9,9 @@ import type { PipelineResult } from "./chithi-links/pipeline.ts";
 import { runChithiLinkPipeline } from "./chithi-links/pipeline.ts";
 import type { VisitUserResult } from "./free4talk/visit-user.ts";
 
-export type StepResult<T> = { ok: true; value: T } | { ok: false; error: string };
+export type StepResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: string };
 
 export interface ScrapeSummary {
   snapshotId: number;
@@ -21,7 +23,7 @@ export interface HourlyRunResult {
   chithi: StepResult<string | null>;
   scrape: StepResult<ScrapeSummary>;
   links: StepResult<PipelineResult>;
-  visitUser: StepResult<VisitUserResult>;
+  visitUser?: StepResult<VisitUserResult>;
 }
 
 export interface HourlyDeps {
@@ -63,6 +65,34 @@ export async function runHourlyJobs(
       return scrapeFree4Talk(e);
     });
   const links = deps.links ?? ((e: Env) => runChithiLinkPipeline(e, e.DB));
+
+  // const visitUser =
+  //   deps.visitUser ??
+  //   (async (e: Env) => {
+  //     const { visitUserProfile } = await import("./free4talk/visit-user.ts");
+  //     return visitUserProfile(e);
+  //   });
+
+  const chithi = await attempt(() => generate(env));
+  const scraped = await attempt(() => scrape(env));
+  const linked: StepResult<PipelineResult> = scraped.ok
+    ? await attempt(() => links(env))
+    : { ok: false, error: "scrape failed" };
+
+  // const visited = await attempt(() => visitUser(env));
+
+  return {
+    chithi,
+    scrape: scraped,
+    links: linked,
+    // visitUser: visited
+  };
+}
+
+export async function runHalfHourlyJobs(
+  env: Env,
+  deps: HourlyDeps = {},
+): Promise<{ visitUser?: StepResult<VisitUserResult> }> {
   const visitUser =
     deps.visitUser ??
     (async (e: Env) => {
@@ -70,12 +100,9 @@ export async function runHourlyJobs(
       return visitUserProfile(e);
     });
 
-  const chithi = await attempt(() => generate(env));
-  const scraped = await attempt(() => scrape(env));
-  const linked: StepResult<PipelineResult> = scraped.ok
-    ? await attempt(() => links(env))
-    : { ok: false, error: "scrape failed" };
   const visited = await attempt(() => visitUser(env));
 
-  return { chithi, scrape: scraped, links: linked, visitUser: visited };
+  return {
+    visitUser: visited,
+  };
 }
