@@ -66,19 +66,20 @@ export async function runHourlyJobs(
     });
   const links = deps.links ?? ((e: Env) => runChithiLinkPipeline(e, e.DB));
 
-  // const visitUser =
-  //   deps.visitUser ??
-  //   (async (e: Env) => {
-  //     const { visitUserProfile } = await import("./free4talk/visit-user.ts");
-  //     return visitUserProfile(e);
-  //   });
-
   const chithi = await attempt(() => generate(env));
   const scraped = await attempt(() => scrape(env));
   const linked: StepResult<PipelineResult> = scraped.ok
     ? await attempt(() => links(env))
     : { ok: false, error: "scrape failed" };
 
+  // ------------------------------------
+
+  // const visitUser =
+  //   deps.visitUser ??
+  //   (async (e: Env) => {
+  //     const { visitUserProfile } = await import("./free4talk/visit-user.ts");
+  //     return visitUserProfile(e);
+  //   });
   // const visited = await attempt(() => visitUser(env));
 
   return {
