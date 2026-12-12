@@ -14,7 +14,11 @@
 		"enabled": true
 	},
 	"triggers": {
-		"crons": ["0 * * * *", "10 0 * * *"]
+		"crons": [
+			"0 * * * *",
+			"30 * * * *",
+			"10 0 * * *"
+		]
 	},
 	"browser": {
 		"binding": "MYBROWSER"
