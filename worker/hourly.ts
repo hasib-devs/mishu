@@ -74,19 +74,19 @@ export async function runHourlyJobs(
 
   // ------------------------------------
 
-  // const visitUser =
-  //   deps.visitUser ??
-  //   (async (e: Env) => {
-  //     const { visitUserProfile } = await import("./free4talk/visit-user.ts");
-  //     return visitUserProfile(e);
-  //   });
-  // const visited = await attempt(() => visitUser(env));
+  const visitUser =
+    deps.visitUser ??
+    (async (e: Env) => {
+      const { visitUserProfile } = await import("./free4talk/visit-user.ts");
+      return visitUserProfile(e);
+    });
+  const visited = await attempt(() => visitUser(env));
 
   return {
     chithi,
     scrape: scraped,
     links: linked,
-    // visitUser: visited
+    visitUser: visited,
   };
 }
 
