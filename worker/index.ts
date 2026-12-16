@@ -8,10 +8,10 @@ import { chithiLinksApp } from "./chithi-links/routes.ts";
 import { chithiApp } from "./chithi/routes.ts";
 import { rollupAndPrune } from "./free4talk/db.ts";
 import { free4talkApp } from "./free4talk/routes.ts";
-import { runHourlyJobs } from "./hourly.ts";
+import { runHalfHourlyJobs, runHourlyJobs } from "./hourly.ts";
 import { CORS_HEADERS, jsonError } from "./http.ts";
 import { handleSchedule } from "./schedule-route.ts";
-import { CRON_DAILY, CRON_HOURLY } from "./schedule.ts";
+import { CRON_DAILY, CRON_HALF_HOURLY, CRON_HOURLY } from "./schedule.ts";
 import {
   handleAddMessage,
   handleCreateThread,
@@ -172,14 +172,14 @@ export default {
       return;
     }
 
-    // if (controller.cron === CRON_HALF_HOURLY) {
-    //   ctx.waitUntil(
-    //     runHalfHourlyJobs(env).then((result) => {
-    //       console.log("half-hourly: visitUser", result.visitUser);
-    //     }),
-    //   );
-    //   return;
-    // }
+    if (controller.cron === CRON_HALF_HOURLY) {
+      ctx.waitUntil(
+        runHalfHourlyJobs(env).then((result) => {
+          console.log("half-hourly: visitUser", result.visitUser);
+        }),
+      );
+      return;
+    }
 
     if (controller.cron === CRON_DAILY) {
       const yesterdayUtcDate = new Date(Date.now() - 86_400_000)
