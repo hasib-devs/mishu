@@ -161,6 +161,17 @@ export default {
     env: Env,
     ctx: ExecutionContext,
   ): Promise<void> {
+    // Half-hourly jobs are run every 30 minutes, including the hourly jobs.
+    if (controller.cron === CRON_HALF_HOURLY) {
+      ctx.waitUntil(
+        runHalfHourlyJobs(env).then((result) => {
+          console.log("half-hourly: visitUser", result.visitUser);
+        }),
+      );
+      return;
+    }
+
+    // Hourly jobs are run every hour, including the half-hourly jobs.
     if (controller.cron === CRON_HOURLY) {
       ctx.waitUntil(
         runHourlyJobs(env).then((result) => {
@@ -172,15 +183,7 @@ export default {
       return;
     }
 
-    if (controller.cron === CRON_HALF_HOURLY) {
-      ctx.waitUntil(
-        runHalfHourlyJobs(env).then((result) => {
-          console.log("half-hourly: visitUser", result.visitUser);
-        }),
-      );
-      return;
-    }
-
+    // Daily jobs are run once a day, including the hourly and half-hourly jobs.
     if (controller.cron === CRON_DAILY) {
       const yesterdayUtcDate = new Date(Date.now() - 86_400_000)
         .toISOString()
