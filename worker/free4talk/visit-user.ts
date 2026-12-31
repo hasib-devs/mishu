@@ -11,23 +11,10 @@ export async function visitUserProfile(env: Env): Promise<VisitUserResult> {
   try {
     const page = await browser.newPage();
 
-    await page.goto("https://www.free4talk.me/tracker/user/2LVCAVH36RTU", {
+    await page.goto("https://www.free4talk.me/tracker/user/NHCTDT5PLHGN", {
       waitUntil: "networkidle",
       timeout: 60000,
     });
-
-    // const searchInput = page.locator('input[type="search"], input[placeholder*="search" i], input[placeholder*="Search" i]').first();
-    // await searchInput.waitFor({ state: "visible", timeout: 10000 });
-    // await searchInput.fill("Aurtho");
-    // await page.waitForTimeout(1000);
-
-    // const firstResult = page
-    //   .locator(
-    //     '[role="option"], .dropdown-item, .search-result-item, li:has-text("Aurtho")',
-    //   )
-    //   .first();
-    // await firstResult.waitFor({ state: "visible", timeout: 10000 });
-    // await firstResult.click();
 
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(3000);
