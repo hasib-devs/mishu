@@ -11,7 +11,7 @@ export async function visitUserProfile(env: Env): Promise<VisitUserResult> {
   try {
     const page = await browser.newPage();
 
-    await page.goto("https://www.free4talk.me/tracker/user/NHCTDT5PLHGN", {
+    await page.goto("https://www.free4talk.me/tracker/user/7B6QDUPHOG4H", {
       waitUntil: "networkidle",
       timeout: 60000,
     });
