@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import type { Browser, Page } from "playwright-core";
 
-const USER_PROFILE_URL = "https://www.free4talk.me/tracker/user/NHCTDT5PLHGN";
+const USER_PROFILE_URL = "https://www.free4talk.me/tracker/user/7B6QDUPHOG4H";
 
 test("visitUserProfile direct URL flow with screenshots at each step", async () => {
   // Launch browser using regular playwright (no Cloudflare binding needed)
